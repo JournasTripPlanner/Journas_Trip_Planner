@@ -22,3 +22,24 @@ for (const [packageName, entry] of [
   }
   fs.writeFileSync(file, source.replace(original, patched));
 }
+
+// tar 8 accepts the incoming archive as an async iterable instead of returning
+// a writable stream. Node's pipeline supplies that iterable to its destination.
+let nodeGypInstall;
+try {
+  nodeGypInstall = require.resolve('node-gyp/lib/install.js');
+} catch (error) {
+  if (error.code !== 'MODULE_NOT_FOUND') throw error;
+}
+
+if (nodeGypInstall) {
+  const source = fs.readFileSync(nodeGypInstall, 'utf8');
+  const original = '              tar.extract({';
+  const patched = '              (input) => tar.extract({ input,';
+  if (!source.includes(patched)) {
+    if (source.split(original).length !== 2) {
+      throw new Error('Review the tar compatibility patch for node-gyp.');
+    }
+    fs.writeFileSync(nodeGypInstall, source.replace(original, patched));
+  }
+}
